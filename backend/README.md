@@ -1,6 +1,6 @@
-# DATASTRAW Roster API — Phase 1
+# DATASTRAW Roster API
 
-FastAPI data-management foundation for employee, brand, process, pod, allocation, working-rule, availability, holiday, roster, roster-entry and conflict records. Phase 1 provides CRUD and reference validation; it does not generate or validate schedules.
+FastAPI API for employee, brand, process, pod, allocation, working-rule, availability, holiday, roster, roster-entry and conflict data. It includes CP-SAT monthly scheduling, independent validation, revision-based conflict proposals, manager approval and publishing. The React client lives in `../frontend`.
 
 ## Run locally
 
@@ -36,8 +36,8 @@ The seed is deterministic and idempotent by business identifier. It creates 30 e
 - `app/api/routes` exposes the CRUD resources; routes call repositories/services through dependencies.
 - `app/database/indexes.py` creates unique business-key indexes and query indexes.
 
-The shared `BaseRepository` is a small additional module to keep identical CRUD mechanics consistent. The shared CRUD router and data-management service are also additional modules: one supplies uniform HTTP behavior, the other enforces relationships across entities.
+The shared `BaseRepository` keeps identical CRUD mechanics consistent. The shared CRUD router and data-management service supply uniform HTTP behavior and enforce entity references. The roster input, demand, solver, generator and manager modules are separated as specified. Conflict and recommendation services coordinate proposed revisions without publishing them directly.
 
 ## Tests
 
-From `backend/`, run `pytest`. Tests use an in-memory MongoDB mock and do not require a live database.
+From `backend/`, run `PYTHONPATH=. .venv/bin/pytest -q`. Tests use an in-memory MongoDB mock and do not require a live database. The CP-SAT test scenarios exercise feasible and infeasible demand, holidays, approved leave, shared coverage, workload and weekly-off behavior.

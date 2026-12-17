@@ -16,6 +16,8 @@ def to_mongo_compatible(value):
         return value
     if isinstance(value, date):
         return datetime.combine(value, time.min, tzinfo=timezone.utc)
+    if isinstance(value, time):
+        return value.isoformat()
     if isinstance(value, dict):
         return {key: to_mongo_compatible(item) for key, item in value.items()}
     if isinstance(value, list):

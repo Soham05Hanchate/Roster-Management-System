@@ -14,6 +14,8 @@ from app.repositories.process_repository import ProcessRepository
 from app.repositories.roster_repository import RosterEntryRepository, RosterRepository
 from app.repositories.rule_repository import RuleRepository
 from app.services.data_management import DataManagementService
+from app.services.roster.roster_manager import RosterManager
+from app.services.conflicts.conflict_manager import ConflictManager
 
 
 REPOSITORY_TYPES = {
@@ -39,3 +41,13 @@ def get_dashboard_service(repositories=Depends(get_repositories)):
     from app.services.dashboard.dashboard_service import DashboardService
 
     return DashboardService(repositories)
+
+
+def get_roster_manager(repositories=Depends(get_repositories)):
+    from app.core.config import get_settings
+
+    return RosterManager(repositories, get_settings().solver_time_limit_seconds)
+
+
+def get_conflict_manager(repositories=Depends(get_repositories), roster_manager=Depends(get_roster_manager)):
+    return ConflictManager(repositories, roster_manager)

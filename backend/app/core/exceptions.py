@@ -15,3 +15,7 @@ class InvalidReferenceError(Exception):
 
 class DatabaseUnavailableError(Exception):
     """Database access is unavailable."""
+
+
+class ConcurrentUpdateError(Exception):
+    """A record changed after the client read it."""

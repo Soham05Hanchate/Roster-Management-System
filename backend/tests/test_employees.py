@@ -20,6 +20,7 @@ def test_employee_crud_and_reference_validation(client):
     fetched = client.get("/api/employees/EMP001")
     assert fetched.status_code == 200
     assert fetched.json()["data"]["pod_id"] == "POD01"
+    assert client.delete("/api/pods/POD01").status_code == 422
 
     updated = client.put("/api/employees/EMP001", json={
         "employee_id": "EMP001", "name": "Aarav S.", "email": "aarav@example.test", "pod_id": "POD01",

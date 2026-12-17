@@ -11,6 +11,7 @@ class Allocation(EntityDocument):
     employee_id: str
     brand_id: str
     process_ids: list[str] = Field(min_length=1)
+    compatible_shift_ids: list[str] = Field(default_factory=list)
     effective_from: date
     effective_to: date | None = None
     daily_capacity: int = Field(default=3, ge=1)

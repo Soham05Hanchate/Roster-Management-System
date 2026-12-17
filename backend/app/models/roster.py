@@ -17,3 +17,5 @@ class Roster(EntityDocument):
     approved_by: str | None = None
     published_at: str | None = None
     parent_roster_id: str | None = None
+    adjustment_reason: str | None = None
+    rejection_reason: str | None = None

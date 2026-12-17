@@ -33,7 +33,7 @@ def seed_database() -> None:
         employees.append({
             "employee_id": f"EMP{idx:03d}", "name": name, "email": f"employee{idx:03d}@datastraw.example",
             "pod_id": f"POD{min((idx-1)//8+1, 4):02d}", "role": "Pod Lead" if (idx-1) % 8 == 0 else "Associate",
-            "employment_status": "active", "daily_capacity": 2 + idx % 3,
+            "employment_status": "active", "daily_capacity": 10 if idx <= 8 or idx >= 21 else 2 + idx % 3,
             "weekly_working_days": 5 if idx % 7 == 0 else 6,
             "weekly_off_policy": {"type": "fixed" if idx % 5 == 0 else "rotational", "required_off_days": 2 if idx % 7 == 0 else 1,
                                   "preferred_days": ["Sunday"] if idx % 2 else ["Saturday"]},
@@ -53,18 +53,18 @@ def seed_database() -> None:
                 process_ids = [pid for pid, _ in PROCESSES]
             allocations.append({"allocation_id": f"AL{brand_index+1:02d}{offset+1:02d}", "employee_id": f"EMP{employee_index+1:03d}",
                                 "brand_id": brand_id, "process_ids": process_ids, "effective_from": date(2026, 1, 1),
-                                "effective_to": None, "daily_capacity": 3, "priority": 1, "status": "active", "approved": True})
+                                "effective_to": None, "daily_capacity": 10 if brand_index < 8 or employee_index >= 20 else 3, "priority": 1, "status": "active", "approved": True})
     # Cross-brand qualified resources are shared between the two multi-resource brands.
     for index in range(5):
         allocations.append({"allocation_id": f"XBR{index+1:02d}", "employee_id": f"EMP{21+index:03d}",
-                            "brand_id": "BR010", "process_ids": [PROCESSES[index][0]],
-                            "effective_from": date(2026, 1, 1), "effective_to": None, "daily_capacity": 2,
+            "brand_id": "BR010", "process_ids": [PROCESSES[index][0]],
+                            "effective_from": date(2026, 1, 1), "effective_to": None, "daily_capacity": 10,
                             "priority": 2, "status": "active", "approved": True})
 
     working_rules = []
     for brand_index, (brand_id, _) in enumerate(BRANDS):
         for process_index, (process_id, _) in enumerate(PROCESSES):
-            days = list(range(7)) if brand_index % 3 == 0 else list(range(6)) if brand_index % 3 == 1 else list(range(5))
+            days = list(range(7)) if brand_index >= 8 and brand_index % 3 == 0 else list(range(5)) if brand_index % 3 != 1 else list(range(6))
             working_rules.append({"rule_id": f"WR{brand_index+1:02d}{process_index+1:02d}", "brand_id": brand_id,
                                   "process_id": process_id, "operating_days": days,
                                   "works_on_public_holidays": brand_index % 3 == 0 and process_index == 0,
@@ -94,9 +94,14 @@ def seed_database() -> None:
         route = next((key for key, value in ENTITY_COLLECTIONS.items() if value == collection), None)
         id_field = BUSINESS_ID_FIELDS[route]
         for record in records:
-            record.setdefault("created_at", now)
-            record.setdefault("updated_at", now)
-            db[collection].replace_one({id_field: record[id_field]}, to_mongo_compatible(record), upsert=True)
+            stored = db[collection].find_one({id_field: record[id_field]}, {"_id": 0})
+            candidate = to_mongo_compatible({**record, "created_at": now, "updated_at": now})
+            if stored:
+                candidate["created_at"] = stored.get("created_at", now)
+                old_values = {key: value for key, value in stored.items() if key not in {"created_at", "updated_at", "_id"}}
+                new_values = {key: value for key, value in candidate.items() if key not in {"created_at", "updated_at", "_id"}}
+                candidate["updated_at"] = stored.get("updated_at", now) if old_values == new_values else now
+            db[collection].replace_one({id_field: record[id_field]}, candidate, upsert=True)
     print(f"Seed complete: 30 employees, 10 brands, 4 pods, 5 processes, {len(allocations)} allocations, {len(working_rules)} working rules.")
 
 

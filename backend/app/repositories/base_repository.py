@@ -6,7 +6,7 @@ from typing import Any
 from pymongo.collection import Collection
 from pymongo.errors import DuplicateKeyError
 
-from app.core.exceptions import DuplicateEntityError, NotFoundError
+from app.core.exceptions import ConcurrentUpdateError, DuplicateEntityError, NotFoundError
 from app.utils.date_utils import to_mongo_compatible
 
 
@@ -38,13 +38,18 @@ class BaseRepository:
             raise DuplicateEntityError(f"{self.id_field} '{document[self.id_field]}' already exists") from exc
         return self.get(document[self.id_field])
 
-    def update(self, business_id: str, changes: dict) -> dict:
+    def update(self, business_id: str, changes: dict, expected_updated_at=None) -> dict:
         self.get(business_id)
         changes = to_mongo_compatible(dict(changes))
         changes.pop(self.id_field, None)
         changes.pop("created_at", None)
         changes["updated_at"] = datetime.now(timezone.utc)
-        self.collection.update_one({self.id_field: business_id}, {"$set": changes})
+        query = {self.id_field: business_id}
+        if expected_updated_at is not None:
+            query["updated_at"] = expected_updated_at
+        result = self.collection.update_one(query, {"$set": changes})
+        if expected_updated_at is not None and not result.matched_count:
+            raise ConcurrentUpdateError(f"{self.id_field} '{business_id}' changed since it was loaded; reload before editing")
         return self.get(business_id)
 
     def delete(self, business_id: str) -> None:

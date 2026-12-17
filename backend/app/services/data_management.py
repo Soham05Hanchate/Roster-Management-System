@@ -38,3 +38,27 @@ class DataManagementService:
                 self.repositories[target].get(identifier)
             except NotFoundError as exc:
                 raise InvalidReferenceError(f"{entity} references unknown {target} id '{identifier}'") from exc
+
+    def validate_delete(self, entity: str, identifier: str) -> None:
+        incoming = {
+            "employees": [("allocations", lambda x: x.get("employee_id") == identifier),
+                          ("availability", lambda x: x.get("employee_id") == identifier),
+                          ("pods", lambda x: x.get("pod_lead_employee_id") == identifier),
+                          ("roster-entries", lambda x: x.get("employee_id") == identifier),
+                          ("conflicts", lambda x: x.get("employee_id") == identifier)],
+            "brands": [("allocations", lambda x: x.get("brand_id") == identifier),
+                       ("working-rules", lambda x: x.get("brand_id") == identifier),
+                       ("holidays", lambda x: identifier in x.get("applicable_brand_ids", [])),
+                       ("roster-entries", lambda x: any(a.get("brand_id") == identifier for a in x.get("assignments", []))),
+                       ("conflicts", lambda x: x.get("brand_id") == identifier)],
+            "processes": [("allocations", lambda x: identifier in x.get("process_ids", [])),
+                          ("working-rules", lambda x: x.get("process_id") == identifier),
+                          ("roster-entries", lambda x: any(a.get("process_id") == identifier for a in x.get("assignments", []))),
+                          ("conflicts", lambda x: x.get("process_id") == identifier)],
+            "pods": [("employees", lambda x: x.get("pod_id") == identifier)],
+            "rosters": [("roster-entries", lambda x: x.get("roster_id") == identifier),
+                        ("conflicts", lambda x: x.get("roster_id") == identifier)],
+        }
+        for source, predicate in incoming.get(entity, []):
+            if any(predicate(record) for record in self.repositories[source].list()):
+                raise InvalidReferenceError(f"Cannot delete {entity} '{identifier}' while records in {source} still reference it")

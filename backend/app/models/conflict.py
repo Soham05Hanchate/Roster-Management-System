@@ -21,4 +21,5 @@ class Conflict(EntityDocument):
     explanation: str
     status: Literal["Open", "Auto-resolved", "Pending Approval", "Manually Resolved", "Rejected", "Escalated"] = "Open"
     recommendations: list[dict] = Field(default_factory=list)
+    resolution_roster_id: str | None = None
     resolved_at: str | None = None
