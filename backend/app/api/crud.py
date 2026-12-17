@@ -9,12 +9,14 @@ from app.api.dependencies import get_data_service, get_repositories
 from app.core.exceptions import InvalidReferenceError
 
 
-def build_crud_router(path: str, entity: str, id_field: str, schema: Type[BaseModel], delete_enabled: bool = True) -> APIRouter:
+def build_crud_router(path: str, entity: str, id_field: str, schema: Type[BaseModel],
+                      delete_enabled: bool = True, list_enabled: bool = True) -> APIRouter:
     router = APIRouter(prefix=f"/{path}", tags=[path.replace("-", " ").title()])
 
-    @router.get("")
-    def list_records(repositories=Depends(get_repositories)):
-        return {"data": repositories[entity].list()}
+    if list_enabled:
+        @router.get("")
+        def list_records(repositories=Depends(get_repositories)):
+            return {"data": repositories[entity].list()}
 
     @router.post("", status_code=status.HTTP_201_CREATED)
     def create_record(payload: schema, repositories=Depends(get_repositories), service=Depends(get_data_service)):
