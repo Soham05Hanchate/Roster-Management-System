@@ -9,7 +9,7 @@ from app.api.dependencies import get_data_service, get_repositories
 from app.core.exceptions import InvalidReferenceError
 
 
-def build_crud_router(path: str, entity: str, id_field: str, schema: Type[BaseModel]) -> APIRouter:
+def build_crud_router(path: str, entity: str, id_field: str, schema: Type[BaseModel], delete_enabled: bool = True) -> APIRouter:
     router = APIRouter(prefix=f"/{path}", tags=[path.replace("-", " ").title()])
 
     @router.get("")
@@ -33,10 +33,11 @@ def build_crud_router(path: str, entity: str, id_field: str, schema: Type[BaseMo
         service.validate_references(entity, values)
         return {"data": repositories[entity].update(business_id, payload.model_dump(mode="python")), "message": "updated"}
 
-    @router.delete("/{business_id}", status_code=status.HTTP_204_NO_CONTENT)
-    def delete_record(business_id: str, repositories=Depends(get_repositories), service=Depends(get_data_service)):
-        service.validate_delete(entity, business_id)
-        repositories[entity].delete(business_id)
-        return Response(status_code=status.HTTP_204_NO_CONTENT)
+    if delete_enabled:
+        @router.delete("/{business_id}", status_code=status.HTTP_204_NO_CONTENT)
+        def delete_record(business_id: str, repositories=Depends(get_repositories), service=Depends(get_data_service)):
+            service.validate_delete(entity, business_id)
+            repositories[entity].delete(business_id)
+            return Response(status_code=status.HTTP_204_NO_CONTENT)
 
     return router

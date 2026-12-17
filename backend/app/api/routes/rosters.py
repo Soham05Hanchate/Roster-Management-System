@@ -1,11 +1,11 @@
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Response, status
 
 from app.api.crud import build_crud_router
 from app.api.dependencies import get_roster_manager
 from app.schemas.roster import (RosterRead, RosterEntryRead, RosterGenerateRequest,
     RosterEntryUpdateRequest, RosterAdjustmentRequest, RosterApprovalRequest, RosterRejectionRequest)
 
-router = build_crud_router("rosters", "rosters", "roster_id", RosterRead)
+router = build_crud_router("rosters", "rosters", "roster_id", RosterRead, delete_enabled=False)
 entries_router = build_crud_router("roster-entries", "roster-entries", "roster_entry_id", RosterEntryRead)
 
 
@@ -16,6 +16,12 @@ def generate_roster(payload: RosterGenerateRequest, manager=Depends(get_roster_m
     # Keep the generation response small for months with many employees and days.
     result["entry_count"] = len(result.pop("entries", []))
     return result
+
+
+@router.delete("/{roster_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Delete an unapproved draft roster and its dependent records")
+def delete_draft_roster(roster_id: str, manager=Depends(get_roster_manager)):
+    manager.delete_draft(roster_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/{roster_id}/entries", summary="List entries for a roster")

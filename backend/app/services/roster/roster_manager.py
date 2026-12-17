@@ -57,6 +57,20 @@ class RosterManager:
         conflicts = self.repositories["conflicts"].replace_for_roster(roster_id, findings)
         return {"roster": roster, "conflicts": conflicts, "valid": not critical}
 
+    def delete_draft(self, roster_id: str) -> None:
+        roster = self.repositories["rosters"].get(roster_id)
+        if roster.get("status") not in {"Draft", "Validated"} or roster.get("approved_by") or roster.get("published_at"):
+            raise InvalidReferenceError("Only unapproved Draft or Validated rosters can be deleted.")
+        if any(item.get("parent_roster_id") == roster_id
+               for item in self.repositories["rosters"].list() if item.get("roster_id") != roster_id):
+            raise InvalidReferenceError("Delete child revisions before deleting this roster.")
+        if any(item.get("resolution_roster_id") == roster_id and item.get("roster_id") != roster_id
+               for item in self.repositories["conflicts"].list()):
+            raise InvalidReferenceError("Another roster conflict references this revision; resolve or remove that reference first.")
+        self.repositories["roster-entries"].delete_for_roster(roster_id)
+        self.repositories["conflicts"].delete_for_roster(roster_id)
+        self.repositories["rosters"].delete(roster_id)
+
     def coverage(self, roster_id: str) -> list[dict]:
         roster = self.repositories["rosters"].get(roster_id)
         problem = self.input_builder.build(roster["year"], roster["month"])

@@ -46,6 +46,7 @@ Open `http://localhost:5173`. Set `VITE_API_URL` in `frontend/.env.local` if the
 5. Review the proposed before/after assignment changes. Unaffected assignments remain frozen during partial regeneration.
 6. Apply manual changes with a reason; the server revalidates each edit and rejects stale edits using the entry update timestamp.
 7. Request manager approval, approve with a manager ID, then publish. Final validation runs again immediately before publication.
+8. Unapproved Draft or Validated rosters can be deleted from Monthly roster; their entries and conflicts are removed with them. Published, archived, pending-approval, and parent rosters with child revisions cannot be deleted.
 
 The browser displays coverage returned by the backend; scheduling and validation decisions remain server side.
 
