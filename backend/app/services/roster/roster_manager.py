@@ -27,7 +27,7 @@ class RosterManager:
                     "generated_at": now, "created_by": created_by, "approved_by": None, "published_at": None,
                     "parent_roster_id": None})
         entries, findings = [], []
-        if result["status"] in {"OPTIMAL", "FEASIBLE"}:
+        if result["status"] in {"OPTIMAL", "FEASIBLE"} or result.get("assignments"):
             entries = self.generator.make_entries(result["problem"], roster_id, result["assignments"])
             findings = validate_roster(result["problem"], entries)
             self.repositories["roster-entries"].create_many(entries)
@@ -105,7 +105,7 @@ class RosterManager:
                     "generated_at": datetime.now(timezone.utc).isoformat(), "created_by": "adjustment", "approved_by": None,
                     "published_at": None, "parent_roster_id": roster_id, "adjustment_reason": reason})
         entries, findings = [], []
-        if result["status"] in {"OPTIMAL", "FEASIBLE"}:
+        if result["status"] in {"OPTIMAL", "FEASIBLE"} or result.get("assignments"):
             entries = self.generator.make_entries(result["problem"], revision_id, result["assignments"])
             old_by_key = {(x["employee_id"], as_date(x["date"])): x for x in old_entries}
             for entry in entries:

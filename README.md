@@ -51,9 +51,9 @@ The browser displays coverage returned by the backend; scheduling and validation
 
 ## Scheduling model
 
-The solver creates Boolean `x[employee, brand, process, date]` assignment variables and `w[employee, date]` work-status variables. Hard constraints enforce minimum/maximum coverage, active approved allocations, blocking availability, employee-wide daily workload capacity across brands, per-allocation capacity, weekly off policies, operating calendars, and optional same-day shift compatibility. Shift windows are half-open intervals configured on working rules; overlapping assignments for the same employee are prohibited. Overnight shifts are intentionally unsupported.
+The solver creates Boolean `x[employee, brand, process, date]` assignment variables and `w[employee, date]` work-status variables. Maximum coverage, active approved allocations, blocking availability, employee-wide daily workload capacity across brands, per-allocation capacity, weekly off policies, operating calendars, and optional same-day shift compatibility are hard constraints. Minimum coverage is optimized first; any unfilled positions are saved as critical coverage conflicts so the best valid partial roster can still be reviewed. Shift windows are half-open intervals configured on working rules; overlapping assignments for the same employee are prohibited. Overnight shifts are intentionally unsupported.
 
-Soft costs prefer configured off days, reduce six-day consecutive runs, and balance monthly workload. They only affect the objective after hard constraints are met. Solver output is independently checked by separate coverage, availability/eligibility, workload and operating-rule validators before the roster can move forward. If infeasible, the solver reports date-specific staffing gaps where eligible headcount is insufficient; if the cause is an interaction among constraints, it reports that joint feasibility failed without inventing a shortage.
+After minimizing coverage gaps, soft costs prefer configured off days, reduce six-day consecutive runs, and balance monthly workload. Solver output is independently checked by separate coverage, availability/eligibility, workload and operating-rule validators before the roster can move forward. A partial roster remains a draft until critical coverage conflicts are resolved. If no assignment can satisfy the remaining hard constraints, the solver reports the limiting shortages or constraint interaction.
 
 ## Tests
 
@@ -84,8 +84,8 @@ This build does not include user authentication or role-based access. Keep publi
 
 ## Scope and assumptions
 
-- Weekly-off constraints use ISO calendar weeks. Full weeks enforce the configured off-day and working-day limits; partial month-edge weeks scale the maximum working-day limit to the number of days in that segment.
+- Weekly-off constraints use ISO calendar weeks. Full weeks enforce the configured off-day and working-day limits; partial month-edge weeks allow up to the segment length or configured weekly working-day limit, since required off-days can fall outside the roster month.
 - Pending planned leave is shown in the roster but does not block an assignment. Approved leave, comp-off, unavailable records and explicit weekly offs block scheduling.
-- The CP-SAT solver never relaxes coverage, eligibility, availability or capacity constraints to improve preferences.
+- The CP-SAT solver never relaxes eligibility, availability, capacity or weekly-off rules to improve coverage. It can leave minimum coverage partially unfilled and reports each gap as a conflict.
 - Shift IDs and same-day start/end times are optional working-rule fields, with optional allowed shift IDs on allocations. Overnight shifts and overlap across adjacent dates are not modeled. An employee has one daily work-status variable, and cross-brand daily capacity is enforced.
 - Recommendations rank individually eligible people; the full proposed schedule is verified together by CP-SAT before it is presented as a feasible revision.

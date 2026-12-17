@@ -1,7 +1,6 @@
-"""CP-SAT roster model with hard coverage/capacity rules and soft fairness terms."""
+"""CP-SAT roster model with best-effort coverage and hard eligibility/capacity rules."""
 
 from collections import defaultdict
-from math import ceil
 
 from ortools.sat.python import cp_model
 
@@ -91,9 +90,12 @@ class RosterSolver:
                 model.Add(work_var == 0)
             model.Add(sum(workloads[k] * x[k] for k in x if k[0] == employee_id and k[3] == day) <= employees[employee_id].get("daily_capacity", 1))
 
+        shortage_vars = []
         for (brand_id, process_id, day), requirement in demand.items():
             matching = [variable for (employee_id, b, p, d), variable in x.items() if b == brand_id and p == process_id and d == day]
-            model.Add(sum(matching) >= requirement["minimum"])
+            shortage = model.NewIntVar(0, requirement["minimum"], f"shortage_{brand_id}_{process_id}_{day.day}")
+            shortage_vars.append(shortage)
+            model.Add(sum(matching) + shortage >= requirement["minimum"])
             if requirement["maximum"] is not None:
                 model.Add(sum(matching) <= requirement["maximum"])
 
@@ -118,9 +120,9 @@ class RosterSolver:
             required_off = policy.get("required_off_days", 1)
             fixed_days = {name.lower() for name in policy.get("preferred_days", [])} if policy.get("type") == "fixed" else set()
             for days in weeks.values():
-                # Scale weekly policy into incomplete month-edge weeks with a ceiling, so they still receive a fair off-day share.
+                # Off-days for an incomplete month-edge week may fall outside this roster's date range.
                 off_count = required_off if len(days) == 7 else 0
-                weekly_capacity = employee.get("weekly_working_days", 6) if len(days) == 7 else ceil(employee.get("weekly_working_days", 6) * len(days) / 7)
+                weekly_capacity = min(len(days), employee.get("weekly_working_days", 6))
                 max_days = min(len(days) - off_count, weekly_capacity)
                 if max_days >= 0:
                     model.Add(sum(w[(employee_id, day)] for day in days) <= max_days)
@@ -151,7 +153,11 @@ class RosterSolver:
                 indicator = model.NewBoolVar(f"consecutive_{employee_id}_{offset}")
                 model.Add(sum(w[(employee_id, day)] for day in window) <= 5 + indicator)
                 consecutive_penalties.append(2 * indicator)
-        model.Minimize(20 * (load_max - load_min) + sum(preference_penalties) + sum(consecutive_penalties))
+        soft_cost_bound = (20 * 10000 + 5 * len(employees) * len(problem["dates"])
+                           + 2 * len(employees) * max(0, len(problem["dates"]) - 5))
+        shortage_penalty = soft_cost_bound + 1
+        model.Minimize(shortage_penalty * sum(shortage_vars) + 20 * (load_max - load_min)
+                       + sum(preference_penalties) + sum(consecutive_penalties))
 
         solver = cp_model.CpSolver()
         solver.parameters.max_time_in_seconds = self.time_limit_seconds
@@ -167,7 +173,20 @@ class RosterSolver:
                 assignments.append({"employee_id": employee_id, "brand_id": brand_id, "process_id": process_id,
                                     "date": day, "workload_units": workloads[(employee_id, brand_id, process_id, day)],
                                     "shift_id": shift_windows[(employee_id, brand_id, process_id, day)][0]})
-        return {"status": status_name, "assignments": assignments, "diagnostics": []}
+        diagnostics = []
+        assigned_counts = defaultdict(int)
+        for assignment in assignments:
+            assigned_counts[(assignment["brand_id"], assignment["process_id"], assignment["date"])] += 1
+        for (brand_id, process_id, day), requirement in demand.items():
+            shortage = max(0, requirement["minimum"] - assigned_counts[(brand_id, process_id, day)])
+            if shortage:
+                diagnostics.append({"brand_id": brand_id, "process_id": process_id, "date": day,
+                                    "required_staffing": requirement["minimum"],
+                                    "available_staffing": assigned_counts[(brand_id, process_id, day)],
+                                    "shortage": shortage,
+                                    "reason": "Best-effort roster leaves coverage unfilled to preserve employee eligibility, availability, capacity, and weekly work limits."})
+        return {"status": "INFEASIBLE" if diagnostics else status_name,
+                "assignments": assignments, "diagnostics": diagnostics}
 
     @staticmethod
     def _shortages(problem, demand, eligibility, blocked):

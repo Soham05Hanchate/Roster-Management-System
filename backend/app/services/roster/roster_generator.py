@@ -32,6 +32,7 @@ class RosterGenerator:
                 "shift_id": item.get("shift_id"),
             })
         blocked_by_employee_day = {}
+        allocated_employee_ids = {item["employee_id"] for item in problem["allocations"]}
         for item in problem["availability"]:
             if item.get("approval_status") == "rejected":
                 continue
@@ -45,6 +46,8 @@ class RosterGenerator:
                 allocated = by_employee_day[(employee["employee_id"], day)]
                 record = blocked_by_employee_day.get((employee["employee_id"], day))
                 day_flags = []
+                if employee["employee_id"] not in allocated_employee_ids:
+                    day_flags.append("unallocated")
                 if record:
                     day_flags.append("planned_leave_pending" if record["availability_type"] == "planned_leave" and record.get("approval_status") == "pending" else record["availability_type"])
                 applicable_holiday = any(not x.get("applicable_brand_ids") or any(a["brand_id"] in x["applicable_brand_ids"] for a in problem["allocations"] if a["employee_id"] == employee["employee_id"]) for x in holidays_by_date[day])
