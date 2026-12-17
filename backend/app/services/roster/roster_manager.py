@@ -30,8 +30,7 @@ class RosterManager:
         if result["status"] in {"OPTIMAL", "FEASIBLE"}:
             entries = self.generator.make_entries(result["problem"], roster_id, result["assignments"])
             findings = validate_roster(result["problem"], entries)
-            for entry in entries:
-                self.repositories["roster-entries"].create(entry)
+            self.repositories["roster-entries"].create_many(entries)
             roster = self.repositories["rosters"].update(roster_id, {"status": "Validated" if not self._critical(findings) else "Draft"})
         else:
             findings = [{"conflict_type": "infeasible_roster", "severity": "Critical", "date": x.get("date"),
@@ -116,8 +115,7 @@ class RosterManager:
                     for field in ("working_status", "modified_manually", "modification_reason"):
                         entry[field] = old_entry.get(field, entry.get(field))
             findings = validate_roster(result["problem"], entries)
-            for entry in entries:
-                self.repositories["roster-entries"].create(entry)
+            self.repositories["roster-entries"].create_many(entries)
             revision = self.repositories["rosters"].update(revision_id, {"status": "Validated" if not self._critical(findings) else "Draft"})
         else:
             findings = [{"conflict_type": "infeasible_revision", "severity": "Critical", "date": x.get("date"),

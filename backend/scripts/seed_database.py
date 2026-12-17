@@ -13,6 +13,7 @@ EMPLOYEE_NAMES = [
     "Vihaan Reddy", "Anika Das", "Rohan Kulkarni", "Myra Singh", "Advait Bose", "Kiara Chawla",
     "Dhruv Sethi", "Ira Mukherjee", "Arnav Bhat", "Tara Pillai", "Neil Fernandes", "Sara Thomas",
     "Yash Gupta", "Nisha Ghosh", "Omkar Desai", "Riya Banerjee", "Samar Khanna", "Pooja Shetty",
+    "Aditi Kamat",
 ]
 PROCESSES = [("CS", "Customer Support"), ("ACC", "Abandoned Cart Conversions"), ("RET", "Retention"), ("NDR", "Non-Delivery Report Management"), ("OPS", "Operations")]
 BRANDS = [
@@ -45,8 +46,13 @@ def seed_database() -> None:
 
     allocations = []
     for brand_index, (brand_id, _) in enumerate(BRANDS):
-        # The first eight brands each have one core resource; the final two have five.
-        employee_indices = [brand_index] if brand_index < 8 else list(range(20 + (brand_index - 8) * 5, 25 + (brand_index - 8) * 5))
+        # The first eight brands each have one core resource; the final two share the remaining resources.
+        if brand_index < 8:
+            employee_indices = [brand_index]
+        else:
+            first_index = 20 + (brand_index - 8) * 5
+            last_index = len(EMPLOYEE_NAMES) if brand_index == len(BRANDS) - 1 else first_index + 5
+            employee_indices = list(range(first_index, last_index))
         for offset, employee_index in enumerate(employee_indices):
             process_ids = [pid for i, (pid, _) in enumerate(PROCESSES) if (i + offset + brand_index) % 2 == 0]
             if brand_index < 8:
@@ -102,7 +108,7 @@ def seed_database() -> None:
                 new_values = {key: value for key, value in candidate.items() if key not in {"created_at", "updated_at", "_id"}}
                 candidate["updated_at"] = stored.get("updated_at", now) if old_values == new_values else now
             db[collection].replace_one({id_field: record[id_field]}, candidate, upsert=True)
-    print(f"Seed complete: 30 employees, 10 brands, 4 pods, 5 processes, {len(allocations)} allocations, {len(working_rules)} working rules.")
+    print(f"Seed complete: {len(employees)} employees, {len(brands)} brands, {len(pods)} pods, {len(processes)} processes, {len(allocations)} allocations, {len(working_rules)} working rules.")
 
 
 if __name__ == "__main__":

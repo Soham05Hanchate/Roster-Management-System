@@ -36,7 +36,7 @@ def test_seed_creates_expected_relationships_and_is_idempotent(monkeypatch):
     seed_database.seed_database()
     second_counts = {name: len(fake_db[name].documents) for name in ENTITY_COLLECTIONS.values()}
 
-    assert first_counts["employees"] == 30
+    assert first_counts["employees"] == 31
     assert first_counts["brands"] == 10
     assert first_counts["pods"] == 4
     assert first_counts["processes"] == 5
@@ -46,8 +46,9 @@ def test_seed_creates_expected_relationships_and_is_idempotent(monkeypatch):
 
     allocations = list(fake_db["resource_allocations"].documents.values())
     assert {item["employee_id"] for item in allocations if item["brand_id"] == "BR009"} == {f"EMP{i:03d}" for i in range(21, 26)}
-    assert {item["employee_id"] for item in allocations if item["brand_id"] == "BR010"} == {f"EMP{i:03d}" for i in range(21, 31)}
-    assert sum(item["brand_id"] == "BR010" for item in allocations) == 10
+    assert {item["employee_id"] for item in allocations if item["brand_id"] == "BR010"} == {f"EMP{i:03d}" for i in range(21, 32)}
+    assert sum(item["brand_id"] == "BR010" for item in allocations) == 11
+    assert any(item["employee_id"] == "EMP031" for item in allocations)
     for brand_number in range(1, 9):
         brand_id = f"BR{brand_number:03d}"
         assert sum(item["brand_id"] == brand_id for item in allocations) == 1

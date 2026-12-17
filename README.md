@@ -24,7 +24,7 @@ cd backend
 .venv/bin/python -m scripts.seed_database
 ```
 
-The seed is deterministic and idempotent by business identifier. It adds 30 employees, 10 brands, 4 pods and 5 processes, plus allocations, working calendars, leave, comp-off and a public holiday. BR001 has one resource with approved leave on an operating day to demonstrate a real coverage shortage.
+The seed is deterministic and idempotent by business identifier. It adds 31 fictional employees, 10 brands, 4 pods and 5 processes, plus allocations, working calendars, leave, comp-off and a public holiday. BR001 has one resource with approved leave on an operating day to demonstrate a real coverage shortage.
 
 ### 3. Start the web dashboard
 

@@ -11,7 +11,11 @@ entries_router = build_crud_router("roster-entries", "roster-entries", "roster_e
 
 @router.post("/generate", summary="Generate and validate a monthly draft roster")
 def generate_roster(payload: RosterGenerateRequest, manager=Depends(get_roster_manager)):
-    return manager.generate(payload.year, payload.month, payload.created_by)
+    result = manager.generate(payload.year, payload.month, payload.created_by)
+    # Entries are persisted and fetched by the UI after selecting the new roster.
+    # Keep the generation response small for months with many employees and days.
+    result["entry_count"] = len(result.pop("entries", []))
+    return result
 
 
 @router.get("/{roster_id}/entries", summary="List entries for a roster")
